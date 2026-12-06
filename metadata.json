@@ -1,0 +1,6 @@
+{
+  "name": "TestiCare Pro",
+  "description": "Hospital Management System with Supabase authentication, patient records, debt ledger, and clinical reference library.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

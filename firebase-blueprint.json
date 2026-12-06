@@ -1,0 +1,378 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account preferences and identity mapping for Firebase-connected TestiCare Pro users.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified email address of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name of the user."
+        },
+        "preferredStorageMode": {
+          "type": "string",
+          "enum": ["BOTH", "GDRIVE", "SUPABASE"],
+          "description": "Selected cloud attachment storage location mode."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["uid", "email", "displayName", "preferredStorageMode", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted global administrator registry document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "Hospital": {
+      "title": "Hospital",
+      "description": "Hospital workspace root record.",
+      "type": "object",
+      "properties": {
+        "orgId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["orgId", "name", "ownerUid", "createdAt", "updatedAt"]
+    },
+    "HospitalMember": {
+      "title": "HospitalMember",
+      "description": "Authorized staff or admin member within a hospital workspace.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orgId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["ADMIN", "STAFF"]
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "orgId", "email", "displayName", "role", "isActive", "createdAt", "updatedAt"]
+    },
+    "PatientRecord": {
+      "title": "PatientRecord",
+      "description": "Clinical patient summary synced to Firestore (without heavy inline image blobs).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orgId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "patientCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "firstName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "lastName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "gender": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "dob": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "treatmentStatus": {
+          "type": "string",
+          "enum": ["ADMITTED", "UNDER_TREATMENT", "DISCHARGED"]
+        },
+        "isDeleted": {
+          "type": "boolean"
+        },
+        "photoCloudRef": {
+          "type": "object",
+          "description": "Optional cloud storage pointer (Supabase/Drive metadata only)."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "orgId", "patientCode", "firstName", "lastName", "gender", "treatmentStatus", "isDeleted", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "PrescriptionRecord": {
+      "title": "PrescriptionRecord",
+      "description": "Clinical prescription and multi-entry treatment record synced to Firestore.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orgId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "patientId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "medication": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "dosage": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "frequency": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "duration": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "treatmentState": {
+          "type": "string",
+          "enum": ["ADMITTED", "UNDER_TREATMENT", "DISCHARGED"]
+        },
+        "treatments": {
+          "type": "array",
+          "description": "Bounded list of up to 25 treatment entries."
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "orgId", "patientId", "medication", "treatmentState", "updatedByUid", "createdAt", "updatedAt"]
+    },
+    "WorkspaceSyncSnapshot": {
+      "title": "WorkspaceSyncSnapshot",
+      "description": "Compact clinical workspace sync manifest stored in Firestore for cross-device status and backup history.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orgId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "patientCount": {
+          "type": "number"
+        },
+        "prescriptionCount": {
+          "type": "number"
+        },
+        "labResultCount": {
+          "type": "number"
+        },
+        "debtCount": {
+          "type": "number"
+        },
+        "storageMode": {
+          "type": "string",
+          "enum": ["BOTH", "GDRIVE", "SUPABASE"]
+        },
+        "syncedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "syncedByEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "orgId", "patientCount", "prescriptionCount", "labResultCount", "debtCount", "storageMode", "syncedByUid", "syncedByEmail", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and storage mode preferences."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted global administrator registry."
+    },
+    "/hospitals/{orgId}": {
+      "schema": { "$ref": "#/entities/Hospital" },
+      "description": "Hospital workspace root documents."
+    },
+    "/hospitals/{orgId}/members/{uid}": {
+      "schema": { "$ref": "#/entities/HospitalMember" },
+      "description": "Hospital member roster with role and active flag."
+    },
+    "/hospitals/{orgId}/patients/{patientId}": {
+      "schema": { "$ref": "#/entities/PatientRecord" },
+      "description": "Synced clinical patient records."
+    },
+    "/hospitals/{orgId}/prescriptions/{rxId}": {
+      "schema": { "$ref": "#/entities/PrescriptionRecord" },
+      "description": "Synced prescription and treatment records."
+    },
+    "/hospitals/{orgId}/workspaceBackups/{backupId}": {
+      "schema": { "$ref": "#/entities/WorkspaceSyncSnapshot" },
+      "description": "Compact workspace sync manifest documents."
+    }
+  }
+}

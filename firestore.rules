@@ -1,0 +1,363 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== GLOBAL HELPERS ====================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'idakwoezekiel18@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function hospitalExists(orgId) {
+      return exists(/databases/$(database)/documents/hospitals/$(orgId));
+    }
+
+    function isOrgMember(orgId) {
+      return isVerified()
+        && exists(/databases/$(database)/documents/hospitals/$(orgId)/members/$(request.auth.uid))
+        && get(/databases/$(database)/documents/hospitals/$(orgId)/members/$(request.auth.uid)).data.isActive == true;
+    }
+
+    function isOrgAdmin(orgId) {
+      return isBootstrappedAdmin()
+        || (isOrgMember(orgId)
+          && get(/databases/$(database)/documents/hospitals/$(orgId)/members/$(request.auth.uid)).data.role == 'ADMIN');
+    }
+
+    function isValidCloudRef(ref) {
+      return ref is map
+        && ref.keys().hasOnly(['supabaseBucket', 'supabasePath', 'driveFileId', 'driveUrl', 'fileName', 'mimeType', 'size', 'uploadedAt'])
+        && (!('supabaseBucket' in ref) || (ref.supabaseBucket is string && ref.supabaseBucket.size() <= 100))
+        && (!('supabasePath' in ref) || (ref.supabasePath is string && ref.supabasePath.size() <= 300))
+        && (!('driveFileId' in ref) || (ref.driveFileId is string && ref.driveFileId.size() <= 200))
+        && (!('driveUrl' in ref) || (ref.driveUrl is string && ref.driveUrl.size() <= 400))
+        && (!('fileName' in ref) || (ref.fileName is string && ref.fileName.size() <= 200))
+        && (!('mimeType' in ref) || (ref.mimeType is string && ref.mimeType.size() <= 100))
+        && (!('size' in ref) || (ref.size is number && ref.size >= 0))
+        && (!('uploadedAt' in ref) || (ref.uploadedAt is string && ref.uploadedAt.size() <= 64));
+    }
+
+    // ==================== VALIDATION BLUEPRINTS ====================
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'preferredStorageMode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'preferredStorageMode', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.preferredStorageMode in ['BOTH', 'GDRIVE', 'SUPABASE']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.createdAt is timestamp;
+    }
+
+    function isValidHospital(data, orgId) {
+      return data.keys().hasAll(['orgId', 'name', 'ownerUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'name', 'ownerUid', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && data.orgId == orgId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && isValidId(data.ownerUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHospitalMember(data, orgId, uid) {
+      return data.keys().hasAll(['uid', 'orgId', 'email', 'displayName', 'role', 'isActive', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'orgId', 'email', 'displayName', 'role', 'isActive', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == uid
+        && isValidId(data.orgId)
+        && data.orgId == orgId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['ADMIN', 'STAFF']
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPatientRecord(data, orgId, patientId) {
+      return data.keys().hasAll(['id', 'orgId', 'patientCode', 'firstName', 'lastName', 'gender', 'treatmentStatus', 'isDeleted', 'updatedByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'orgId', 'patientCode', 'firstName', 'lastName', 'gender', 'dob', 'phone', 'treatmentStatus', 'isDeleted', 'photoCloudRef', 'updatedByUid', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == patientId
+        && isValidId(data.orgId)
+        && data.orgId == orgId
+        && data.patientCode is string && data.patientCode.size() >= 1 && data.patientCode.size() <= 64
+        && data.firstName is string && data.firstName.size() >= 1 && data.firstName.size() <= 100
+        && data.lastName is string && data.lastName.size() >= 1 && data.lastName.size() <= 100
+        && data.gender is string && data.gender.size() >= 1 && data.gender.size() <= 32
+        && (!('dob' in data) || (data.dob is string && data.dob.size() <= 32))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 40))
+        && data.treatmentStatus in ['ADMITTED', 'UNDER_TREATMENT', 'DISCHARGED']
+        && data.isDeleted is bool
+        && (!('photoCloudRef' in data) || isValidCloudRef(data.photoCloudRef))
+        && isValidId(data.updatedByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrescriptionRecord(data, orgId, rxId) {
+      return data.keys().hasAll(['id', 'orgId', 'patientId', 'medication', 'treatmentState', 'updatedByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'orgId', 'patientId', 'medication', 'dosage', 'frequency', 'duration', 'notes', 'treatmentState', 'treatments', 'updatedByUid', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == rxId
+        && isValidId(data.orgId)
+        && data.orgId == orgId
+        && isValidId(data.patientId)
+        && data.medication is string && data.medication.size() >= 1 && data.medication.size() <= 300
+        && (!('dosage' in data) || (data.dosage is string && data.dosage.size() <= 160))
+        && (!('frequency' in data) || (data.frequency is string && data.frequency.size() <= 160))
+        && (!('duration' in data) || (data.duration is string && data.duration.size() <= 120))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000))
+        && data.treatmentState in ['ADMITTED', 'UNDER_TREATMENT', 'DISCHARGED']
+        && (!('treatments' in data) || (
+          data.treatments is list
+          && data.treatments.size() <= 25
+          && (data.treatments.size() == 0 || data.treatments[0] is map)
+        ))
+        && isValidId(data.updatedByUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceSnapshot(data, orgId, backupId) {
+      return data.keys().hasAll(['id', 'orgId', 'patientCount', 'prescriptionCount', 'labResultCount', 'debtCount', 'storageMode', 'syncedByUid', 'syncedByEmail', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'orgId', 'patientCount', 'prescriptionCount', 'labResultCount', 'debtCount', 'storageMode', 'syncedByUid', 'syncedByEmail', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.id == backupId
+        && isValidId(data.orgId)
+        && data.orgId == orgId
+        && data.patientCount is number && data.patientCount >= 0
+        && data.prescriptionCount is number && data.prescriptionCount >= 0
+        && data.labResultCount is number && data.labResultCount >= 0
+        && data.debtCount is number && data.debtCount >= 0
+        && data.storageMode in ['BOTH', 'GDRIVE', 'SUPABASE']
+        && isValidId(data.syncedByUid)
+        && data.syncedByEmail is string && data.syncedByEmail.size() >= 3 && data.syncedByEmail.size() <= 254
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ==================== COLLECTION RULES ====================
+    match /users/{uid} {
+      allow get: if isValidId(uid) && isVerified() && (request.auth.uid == uid || isAdmin());
+      allow list: if isVerified() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(uid)
+        && isVerified()
+        && isValidUserProfile(incoming(), uid)
+        && request.auth.uid == uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (request.auth.uid == uid && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredStorageMode', 'updatedAt']))
+        );
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isVerified() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(uid)
+        && isVerified()
+        && isValidAdminRecord(incoming(), uid)
+        && incoming().createdAt == request.time
+        && (isBootstrappedAdmin() || isAdmin());
+      allow update: if false;
+      allow delete: if isValidId(uid) && isBootstrappedAdmin();
+    }
+
+    match /hospitals/{orgId} {
+      allow get: if isValidId(orgId) && (isBootstrappedAdmin() || isOrgMember(orgId));
+      allow list: if isVerified() && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if isValidId(orgId)
+        && isVerified()
+        && isValidHospital(incoming(), orgId)
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isVerified()
+        && isValidId(orgId)
+        && isValidHospital(incoming(), orgId)
+        && incoming().orgId == existing().orgId
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isOrgAdmin(orgId)
+          || (existing().ownerUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'updatedAt']))
+        );
+      allow delete: if isValidId(orgId) && isBootstrappedAdmin();
+
+      match /members/{uid} {
+        allow get: if isValidId(orgId) && isValidId(uid) && ((isVerified() && request.auth.uid == uid) || isOrgAdmin(orgId));
+        allow list: if isValidId(orgId) && (isOrgAdmin(orgId) || (isVerified() && resource.data.uid == request.auth.uid));
+        allow create: if isValidId(orgId)
+          && isValidId(uid)
+          && isVerified()
+          && isValidHospitalMember(incoming(), orgId, uid)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hospitalExists(orgId)
+          && (
+            isOrgAdmin(orgId)
+            || (isBootstrappedAdmin() && incoming().uid == request.auth.uid)
+          );
+        allow update: if isVerified()
+          && isValidId(orgId)
+          && isValidId(uid)
+          && isValidHospitalMember(incoming(), orgId, uid)
+          && incoming().uid == existing().uid
+          && incoming().orgId == existing().orgId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            isOrgAdmin(orgId)
+            || (request.auth.uid == uid && incoming().role == existing().role && incoming().isActive == existing().isActive && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+          );
+        allow delete: if isValidId(orgId) && isValidId(uid) && isOrgAdmin(orgId);
+      }
+
+      match /patients/{patientId} {
+        allow get: if isValidId(orgId) && isValidId(patientId) && (isBootstrappedAdmin() || isOrgMember(orgId));
+        allow list: if isValidId(orgId) && (isBootstrappedAdmin() || (isOrgMember(orgId) && resource.data.orgId == orgId));
+        allow create: if isValidId(orgId)
+          && isValidId(patientId)
+          && isVerified()
+          && isValidPatientRecord(incoming(), orgId, patientId)
+          && incoming().updatedByUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hospitalExists(orgId)
+          && (isBootstrappedAdmin() || isOrgMember(orgId));
+        allow update: if isVerified()
+          && isValidId(orgId)
+          && isValidId(patientId)
+          && isValidPatientRecord(incoming(), orgId, patientId)
+          && incoming().id == existing().id
+          && incoming().orgId == existing().orgId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedByUid == request.auth.uid
+          && incoming().updatedAt == request.time
+          && (
+            isOrgAdmin(orgId)
+            || (
+              isOrgMember(orgId)
+              && existing().treatmentStatus != 'DISCHARGED'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['firstName', 'lastName', 'gender', 'dob', 'phone', 'treatmentStatus', 'photoCloudRef', 'updatedByUid', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(orgId) && isValidId(patientId) && isOrgAdmin(orgId);
+      }
+
+      match /prescriptions/{rxId} {
+        allow get: if isValidId(orgId) && isValidId(rxId) && (isBootstrappedAdmin() || isOrgMember(orgId));
+        allow list: if isValidId(orgId) && (isBootstrappedAdmin() || (isOrgMember(orgId) && resource.data.orgId == orgId));
+        allow create: if isValidId(orgId)
+          && isValidId(rxId)
+          && isVerified()
+          && isValidPrescriptionRecord(incoming(), orgId, rxId)
+          && incoming().updatedByUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hospitalExists(orgId)
+          && exists(/databases/$(database)/documents/hospitals/$(orgId)/patients/$(incoming().patientId))
+          && (isBootstrappedAdmin() || isOrgMember(orgId));
+        allow update: if isVerified()
+          && isValidId(orgId)
+          && isValidId(rxId)
+          && isValidPrescriptionRecord(incoming(), orgId, rxId)
+          && incoming().id == existing().id
+          && incoming().orgId == existing().orgId
+          && incoming().patientId == existing().patientId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedByUid == request.auth.uid
+          && incoming().updatedAt == request.time
+          && (
+            isOrgAdmin(orgId)
+            || (
+              isOrgMember(orgId)
+              && existing().treatmentState != 'DISCHARGED'
+              && incoming().diff(existing()).affectedKeys().hasOnly(['medication', 'dosage', 'frequency', 'duration', 'notes', 'treatmentState', 'treatments', 'updatedByUid', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(orgId) && isValidId(rxId) && isOrgAdmin(orgId);
+      }
+
+      match /workspaceBackups/{backupId} {
+        allow get: if isValidId(orgId) && isValidId(backupId) && (isBootstrappedAdmin() || isOrgMember(orgId));
+        allow list: if isValidId(orgId) && (isBootstrappedAdmin() || (isOrgMember(orgId) && resource.data.orgId == orgId));
+        allow create: if isValidId(orgId)
+          && isValidId(backupId)
+          && isVerified()
+          && isValidWorkspaceSnapshot(incoming(), orgId, backupId)
+          && incoming().syncedByUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hospitalExists(orgId)
+          && (isBootstrappedAdmin() || isOrgMember(orgId));
+        allow update: if isVerified()
+          && isValidId(orgId)
+          && isValidId(backupId)
+          && isValidWorkspaceSnapshot(incoming(), orgId, backupId)
+          && incoming().id == existing().id
+          && incoming().orgId == existing().orgId
+          && incoming().createdAt == existing().createdAt
+          && incoming().syncedByUid == request.auth.uid
+          && incoming().updatedAt == request.time
+          && (
+            isOrgAdmin(orgId)
+            || (
+              isOrgMember(orgId)
+              && incoming().diff(existing()).affectedKeys().hasOnly(['patientCount', 'prescriptionCount', 'labResultCount', 'debtCount', 'storageMode', 'syncedByUid', 'syncedByEmail', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(orgId) && isValidId(backupId) && isOrgAdmin(orgId);
+      }
+    }
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "background_color": "#ffffff",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "TestiCare",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "TestiCare",
+  "start_url": "https://6b14b5345c4c70692300b5f0--poetic-platypus-80bb99.netlify.app/",
+  "theme_color": "#0284c7",
+  "icons": [
+    {
+      "src": "https://6b14b5345c4c70692300b5f0--poetic-platypus-80bb99.netlify.app/icon.svg",
+      "type": "image/svg+xml",
+      "isSquare": false,
+      "isPng": false,
+      "isWebp": false,
+      "isJpg": false,
+      "width": 0,
+      "is512x512": false,
+      "is256x256": false,
+      "is192x192": false
+    },
+    {
+      "src": "https://6b14b5345c4c70692300b5f0--poetic-platypus-80bb99.netlify.app/apple-touch-icon.png",
+      "isSquare": false,
+      "isPng": true,
+      "isWebp": false,
+      "isJpg": false,
+      "width": 0,
+      "is512x512": false,
+      "is256x256": false,
+      "is192x192": false
+    },
+    {
+      "src": "https://6b14b5345c4c70692300b5f0--poetic-platypus-80bb99.netlify.app/favicon.ico",
+      "type": "image/x-icon",
+      "isSquare": false,
+      "isPng": false,
+      "isWebp": false,
+      "isJpg": false,
+      "width": 0,
+      "is512x512": false,
+      "is256x256": false,
+      "is192x192": false
+    }
+  ]
+}
